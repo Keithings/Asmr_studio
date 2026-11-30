@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IndexTTS2 Studio</title>
+<script>
+/* 主题先于一切渲染确定：同步内联脚本在首个绘制前把 data-theme 写到 <html> 上，
+   深色用户刷新不再闪一帧白（FOUC）。localStorage 优先，其次系统偏好。 */
+(function () {
+  try {
+    var t = localStorage.getItem("theme")
+      || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = t;
+  } catch (e) { /* localStorage 不可用时保持默认亮色 */ }
+})();
+</script>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts.css?v={fonts.css}">
+<link rel="stylesheet" href="/assets/style.css?v={style.css}">
+</head>
+<body>
+
+<!-- 图标精灵：内联 SVG，描边走 currentColor，深浅两套主题共用一份。
+     刻意不用字体图标（外链字体在离线/国内环境不可达）也不用 PNG（换主题要备两套）。
+     用法：<svg class="ico"><use href="#i-restore"></use></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12.3 11.2v5"/><path d="M12.3 7.8h.01"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <path d="M6 6l12 12"/><path d="M18 6L6 18"/>
+    </symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+      <path d="M20 4 8.12 15.88"/><path d="M14.8 14.8 20 20"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
+      <path d="M12 9v4"/><path d="M12 17h.01"/>
+    </symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m4.5 12.5 5 5 10-11"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/>
+    </symbol>
+    <!-- 外链图标：GitHub 用官方 mark（实心，识别度最高）；
+         B 站官方 mark 的实心路径过长且易失真，这里按其核心形态（电视 + 天线 + 双眼）
+         自绘为描边版，与 sprite 里其它图标的笔画风格一致，17px 下仍可辨认。 -->
+    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+    </symbol>
+    <symbol id="i-bili" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="7" width="19" height="13" rx="3.5"/>
+      <path d="m7 3.5 3 3.5"/><path d="m17 3.5-3 3.5"/>
+      <path d="M8.6 12.2v2.1"/><path d="M15.4 12.2v2.1"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="hdr-row">
+    <div class="brand"><span class="dot"></span>IndexTTS2 <small>语音克隆 · 情感控制</small></div>
+    <canvas id="waveHeader" aria-hidden="true"></canvas>
+    <span class="pill" id="modelPill" data-s="unloaded"><span class="led"></span><span id="modelPillText">模型未加载</span></span>
+    <span class="pill dev" id="devPill" title="运行设备"><span class="led" style="background:var(--accent)"></span><span id="devText">检测中…</span></span>
+    <div class="meters" id="meters">
+      <div class="meter" id="mCpu"><span>CPU <b>--</b></span><div class="bar"><i></i></div></div>
+      <div class="meter" id="mMem"><span>内存 <b>--</b></span><div class="bar"><i></i></div></div>
+      <div class="meter" id="mGpu"><span>GPU <b>--</b></span><div class="bar"><i></i></div></div>
+      <div class="meter" id="mVram"><span>显存 <b>--</b></span><div class="bar"><i></i></div></div>
+    </div>
+    <div class="spacer"></div>
+    <a class="tab" href="/longform" title="长篇台本：分行编辑、批量设置情感与音色、断点续跑"
+       style="text-decoration:none;display:inline-flex;align-items:center;gap:5px">长篇台本</a>
+
+    <nav class="tabs" id="tabs" aria-label="页面切换">
+      <button class="tab cur" data-page="gen" type="button">语音合成</button>
+      <button class="tab" data-page="presets" type="button">预设管理</button>
+      <button class="tab" data-page="model" type="button">模型管理</button>
+      <button class="tab" data-page="guide" type="button">使用指南</button>
+    </nav>
+    <div class="hdr-tools">
+      <div class="hdr-links">
+        <a class="iconbtn" href="https://space.bilibili.com/470166715" target="_blank" rel="noopener noreferrer" aria-label="更多模型（B 站）" title="更多模型（B 站）">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bili"></use></svg>
+        </a>
+        <a class="iconbtn" href="https://github.com/lfandrh/indextts2-studio" target="_blank" rel="noopener noreferrer" aria-label="GitHub 项目主页" title="GitHub 项目主页">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-github"></use></svg>
+        </a>
+      </div>
+      <button class="iconbtn" id="themeBtn" type="button" aria-label="切换深浅色主题" title="切换主题">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="pages">
+
+  <!-- ============ 页面 1：语音合成 ============ -->
+  <div class="page cur" data-page="gen">
+  <!-- ===== left: operation panel with step flow ===== -->
+  <section class="card ops">
+    <div class="opstep" data-step="1">
+      <!-- 标签与导入按钮是兄弟节点：按钮若放进 <label for="text"> 里，点按钮会顺带
+           聚焦文本框（label 的默认行为），而且读屏会把按钮念成标签的一部分。 -->
+      <div class="text-head">
+        <label class="oplabel" for="text">合成文本</label>
+        <!-- 英文缩写读不出连读是模型词表的硬限制，术语表也修不了；放角标让用户在输入前就知道，
+             免得生成完才发现来问。体例与「分句预览 / 术语读音」的 .q 一致（多行 title）。 -->
+        <span class="q" title="英文撇号缩写（don't / can't / isn't / that's）读不出原本的连读音，这是模型词表的限制，术语表也修不了。
+能恢复原音的只有四个，换成同音整词：they're→their、you're→your、it's→its、we'll→well。
+其余缩写请写完整形式：do not / cannot / will not / is not / they are / let us。
+从 Word 粘贴的弯撇号 ’ 要换成半角 '；所有格 the rabbit's fur 会念成 the rabbit is fur，建议改写成 the fur of the rabbit。
+详见使用指南 3.1。"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></span>
+        <button class="btn ghost mini text-import" id="textImportBtn" type="button" title="导入 .txt / .md 文本文件，也可以直接把文件拖到文本框">
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"></use></svg>导入文本
+        </button>
+        <input type="file" id="textFile" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
+      </div>
+      <div class="grow text-wrap" id="textWrap">
+        <textarea id="text" rows="4" placeholder="输入要合成的文本…">欢迎使用 IndexTTS2 语音合成工作台！上传参考音频，即刻克隆你想要的声音</textarea>
+        <div class="text-drop" id="textDropOverlay" hidden><span>松开以导入文本（.txt / .md，≤2MB）</span></div>
+      </div>
+      <div class="opfoot mono"><span id="charCount">0 字</span><span id="segInfo">分句预览待输入</span></div>
+      <div class="text-import-note" id="textImportNote" role="status" aria-live="polite" hidden></div>
+      <details class="fold seg-fold" id="segFold" open>
+        <summary>分句预览 <span class="q" title="输入文本后实时更新；拖动下方滑块可调整每段的 Token 上限"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></span></summary>
+        <div class="seg-scroll"><div class="seg-list" id="segList"></div></div>
+        <!-- 分句最大 Token 直接决定上面怎么切，放在预览下方改动即时可见 -->
+        <div class="slider pitem"><label for="segTokens">分句最大 Token <span>max_text_tokens_per_segment</span></label><div class="srow"><input type="range" id="segTokens" min="20" max="600" step="1" value="120"><input type="number" class="pnum" id="segTokensNum" min="20" max="600" step="1" value="120" inputmode="numeric" aria-label="分句最大 Token 数值"><button class="rdef" type="button" data-pid="segTokens" aria-label="分句最大 Token 恢复默认值" title="恢复默认值 120"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button></div></div>
+      </details>
+    </div>
+
+    <div class="opstep" data-step="2">
+      <label class="oplabel" for="spkFile">音色参考音频</label>
+      <label class="drop" id="spkDrop">
+        <input type="file" id="spkFile" accept=".wav,.mp3,.flac,.ogg,.opus,audio/wav,audio/x-wav,audio/wave,audio/mpeg,audio/mp3,audio/flac,audio/x-flac,audio/ogg,application/ogg,audio/x-opus+ogg">
+        <svg class="drop-ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span class="drop-main" id="spkName">点击选择或拖入音频文件</span>
+        <span class="drop-sub" id="spkSub">支持 wav/mp3/flac/ogg/opus · 约 3~10 秒最佳</span>
+      </label>
+      <div id="spkPlayerBox" hidden>
+        <canvas id="spkWave" aria-label="参考音频声纹，拖动定位播放位置"></canvas>
+        <!-- 超长提示。原来这句写在 #spkSub 里，但 #spkSub 是 #spkDrop 的子元素，
+             上传后父级 hidden 了，提示跟着一起不可见 —— 等于从来没提示过。 -->
+        <p class="spk-warn" id="spkWarn" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-alert"></use></svg>
+          <span id="spkWarnText"></span>
+        </p>
+        <div class="refrow">
+          <button class="iconbtn" id="spkPlay" type="button" aria-label="播放或暂停参考音频" title="播放/暂停">
+            <svg id="spkPlayIcon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <span class="range" id="spkTime">0.00s / 0.00s</span>
+          <span class="ref-name" id="spkFileName" title=""></span>
+          <button class="btn ghost mini ref-tool" id="spkClip" type="button" title="从这段音频里截取一段作为参考">
+            <svg class="ico" aria-hidden="true"><use href="#i-scissors"></use></svg>裁剪
+          </button>
+          <button class="btn ghost mini ref-change" id="spkChange" type="button">更换音频</button>
+        </div>
+      </div>
+    </div>
+
+    <details class="fold emo-fold">
+      <summary>情感控制 <span class="q" title="默认与音色参考音频相同；可切换情感参考音频 / 向量 / 描述文本"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></span></summary>
+      <select id="emoMode">
+        <option value="0" selected>与音色参考音频相同</option>
+        <option value="1">使用情感参考音频</option>
+        <option value="2">使用情感向量控制</option>
+        <option value="3">使用情感描述文本（实验）</option>
+      </select>
+
+      <div id="emoAudioBox" class="emo-box" hidden>
+        <label class="drop slim" id="emoDrop">
+          <input type="file" id="emoFile" accept=".wav,.mp3,.flac,.ogg,.opus,audio/wav,audio/x-wav,audio/wave,audio/mpeg,audio/mp3,audio/flac,audio/x-flac,audio/ogg,application/ogg,audio/x-opus+ogg">
+          <span class="drop-main" id="emoName">点击选择情感参考音频</span>
+          <span class="drop-sub" id="emoSub">支持 wav/mp3/flac/ogg/opus · 表达目标情绪的音频片段</span>
+        </label>
+      </div>
+
+      <div id="emoVecBox" class="emo-box" hidden>
+        <div class="vec-chips" id="vecChips">
+          <span class="vec-chips-label">快捷填充：</span>
+          <button class="chip" data-v="0.85,0,0,0,0,0,0,0" type="button">喜悦</button>
+          <button class="chip" data-v="0,0.85,0,0,0,0,0,0" type="button">愤怒</button>
+          <button class="chip" data-v="0,0,0.85,0,0,0,0,0" type="button">悲伤</button>
+          <button class="chip" data-v="0,0,0,0.85,0,0,0,0" type="button">恐惧</button>
+          <button class="chip" data-v="0,0,0,0,0.85,0,0,0" type="button">厌恶</button>
+          <button class="chip" data-v="0,0,0,0,0,0.85,0,0" type="button">低落</button>
+          <button class="chip" data-v="0,0,0,0,0,0,0.85,0" type="button">惊喜</button>
+          <button class="chip" data-v="0,0,0,0,0,0,0,0.85" type="button">平静</button>
+          <button class="chip ghost" data-v="0,0,0,0,0,0,0,0" type="button">清零</button>
+        </div>
+        <div class="vec-grid" id="vecs"></div>
+      </div>
+
+      <div id="emoTextBox" class="emo-box" hidden>
+        <input type="text" id="emoText" placeholder="例如：委屈巴巴、危险在悄悄逼近">
+        <div class="hint-line">实验功能，生成结果可能不稳定</div>
+      </div>
+
+      <div class="slider emo-w pitem">
+        <label for="emoWeight">情感权重 <span>emo_alpha</span></label>
+        <div class="srow">
+          <input type="range" id="emoWeight" min="0" max="1" step="0.01" value="0.65">
+          <input type="number" class="pnum" id="emoWeightNum" min="0" max="1" step="0.01" value="0.65" inputmode="decimal" aria-label="情感权重数值">
+          <button class="rdef" type="button" data-pid="emoWeight" aria-label="情感权重恢复默认值" title="恢复默认值 0.65"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+        </div>
+      </div>
+      <label class="switch"><input type="checkbox" id="emoRandom"><span class="tk"></span>情感随机采样</label>
+    </details>
+
+    <details class="fold" id="advFold">
+      <summary>高级参数 <span class="q" title="采样参数保持默认即可，生成效果更稳定"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></span><span class="lockbadge" id="lockBadge" hidden>已锁定</span></summary>
+      <label class="switch lockrow" title="锁定后：应用预设、刷新页面、切换角色都不会改变下列数值；锁定状态存在服务端，清浏览器缓存也不会丢。">
+        <input type="checkbox" id="paramLock"><span class="tk"></span>锁定高级参数
+      </label>
+      <div class="lockhint" id="lockHint" hidden>已锁定 · 应用预设不会覆盖以下数值</div>
+      <!-- 与同面板的两个开关同一套控件（36×20 自绘），不再用 14px 原生 checkbox -->
+      <label class="switch samplerow"><input type="checkbox" id="doSample" checked><span class="tk"></span>采样模式 <span class="pname">do_sample</span></label>
+      <div class="slider pitem">
+        <label for="temperature">采样温度 <span>temperature</span></label>
+        <div class="srow">
+          <input type="range" id="temperature" min="0.1" max="2" step="0.01" value="0.8">
+          <input type="number" class="pnum" id="temperatureNum" min="0.1" max="2" step="0.01" value="0.80" inputmode="decimal" aria-label="采样温度数值">
+          <button class="rdef" type="button" data-pid="temperature" aria-label="采样温度恢复默认值" title="恢复默认值 0.80"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+        </div>
+      </div>
+      <div class="slider pitem">
+        <label for="topP">核采样 <span>top_p</span></label>
+        <div class="srow">
+          <input type="range" id="topP" min="0" max="1" step="0.01" value="0.8">
+          <input type="number" class="pnum" id="topPNum" min="0" max="1" step="0.01" value="0.80" inputmode="decimal" aria-label="核采样数值">
+          <button class="rdef" type="button" data-pid="topP" aria-label="核采样恢复默认值" title="恢复默认值 0.80"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+        </div>
+      </div>
+      <div class="slider pitem">
+        <label for="topK">候选数 <span>top_k</span></label>
+        <div class="srow">
+          <input type="range" id="topK" min="1" max="100" step="1" value="30">
+          <input type="number" class="pnum" id="topKNum" min="1" max="100" step="1" value="30" inputmode="numeric" aria-label="候选数数值">
+          <button class="rdef" type="button" data-pid="topK" aria-label="候选数恢复默认值" title="恢复默认值 30"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+        </div>
+      </div>
+      <div class="slider pitem">
+        <label for="numBeams">束搜索宽度 <span>num_beams</span></label>
+        <div class="srow">
+          <input type="range" id="numBeams" min="1" max="10" step="1" value="3">
+          <input type="number" class="pnum" id="numBeamsNum" min="1" max="10" step="1" value="3" inputmode="numeric" aria-label="束搜索宽度数值">
+          <button class="rdef" type="button" data-pid="numBeams" aria-label="束搜索宽度恢复默认值" title="恢复默认值 3"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+        </div>
+      </div>
+      <div class="slider pitem">
+        <label for="maxMel">最大 Mel Token <span>max_mel_tokens</span></label>
+        <div class="srow">
+          <input type="range" id="maxMel" min="50" max="1815" step="1" value="1500">
+          <input type="number" class="pnum" id="maxMelNum" min="50" max="1815" step="1" value="1500" inputmode="numeric" aria-label="最大 Mel Token 数值">
+          <button class="rdef" type="button" data-pid="maxMel" aria-label="最大 Mel Token 恢复默认值" title="恢复默认值 1500"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+        </div>
+      </div>
+      <div class="grid-num">
+        <div class="pitem">
+          <label for="repPen">重复惩罚 <span>repetition_penalty</span></label>
+          <div class="nrow">
+            <input type="number" id="repPen" min="1" max="20" step="0.1" value="10" aria-label="重复惩罚数值">
+            <button class="rdef" type="button" data-pid="repPen" aria-label="重复惩罚恢复默认值" title="恢复默认值 10"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+          </div>
+        </div>
+        <div class="pitem">
+          <label for="lenPen">长度惩罚 <span>length_penalty</span></label>
+          <div class="nrow">
+            <input type="number" id="lenPen" min="-2" max="2" step="0.1" value="0" aria-label="长度惩罚数值">
+            <button class="rdef" type="button" data-pid="lenPen" aria-label="长度惩罚恢复默认值" title="恢复默认值 0"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+          </div>
+        </div>
+        <div class="pitem">
+          <label for="gapMs">段间停顿 <span>interval_silence</span></label>
+          <div class="nrow">
+            <input type="number" id="gapMs" min="200" max="500" step="1" value="300" aria-label="段间停顿毫秒数">
+            <button class="rdef" type="button" data-pid="gapMs" aria-label="段间停顿恢复默认值" title="恢复默认值 300"><svg class="ico" aria-hidden="true"><use href="#i-restore"></use></svg></button>
+          </div>
+        </div>
+      </div>
+      <label class="switch segswitchrow" title="开启：每个句子单独成段，句间停顿更准确可控，但长文本段数变多、音色一致性会下降。关闭（默认）：按分句最大 Token 上限把相邻句子合并成一段，段数更少、整体音色更一致。">
+        <input type="checkbox" id="sentencePerSegment"><span class="tk"></span>每句一段 <span class="pname">sentence_boundary_split</span>
+      </label>
+      <div class="switchnote" id="sentencePerSegmentNote" hidden role="note" aria-live="polite">每句一段已开启 · 句间停顿更准确可控，但长文本段数变多，前后音色一致性会下降；追求整体音色统一时建议关闭。</div>
+      <div class="hint-line">段间停顿只在文本被切成多段时生效（单段无效）；每多一段就多一个这样的停顿。最低 200ms：每段开头/结尾各留 100ms 自然收尾，再短就没有语音余韵了。长句超过单段上限被迫从中间断开时，那处停顿只取一半。</div>
+      <button class="linkbtn" id="resetParams" type="button">恢复推荐默认值</button>
+    </details>
+
+    <details class="fold" id="glFold">
+      <summary>术语读音 <span class="q" title="生成前把文本里的词整体替换成你写的读音。
+中文读法必须填同音汉字（银行→银杭、重庆→虫庆），填拼音不生效；
+英文读法填英文拼写，只对纯英文句子生效，中英混排建议两列都填。
+场景：默认场景包含所有「启用」的规则；自定义场景只使用其中勾选的规则。
+某条规则在场景里勾掉 = 本条不参与该场景；规则本身仍保留，可用于其它场景。"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></span></summary>
+      <div class="gl-current">
+        <label for="glScenario">当前场景</label>
+        <select id="glScenario" class="gl-select" aria-label="当前术语场景"></select>
+        <button class="btn ghost mini" id="btnManageTerms" type="button">管理规则</button>
+      </div>
+      <div class="gl-summary" id="glSummary">术语规则加载中…</div>
+      <div class="gl-warn" id="glWarn" hidden></div>
+      <label class="switch gl-cascade"><input type="checkbox" id="glCascade"><span class="tk"></span>级联替换读音
+        <b class="qinfo" title="关闭（默认）：每条术语只作用于你输入的原文，读音里如果含有其它术语，不会被再次改写。
+打开：替换结果会留在文本里，后面的术语会继续改写它——适合把读音拆成多条来组合，比如「集团」读作「控股」、「控股」读作「母公司」。
+注意：替换顺序固定按术语长度从长到短，你控制不了先后。">?</b>
+      </label>
+      <div class="gl-error" id="glError" hidden></div>
+    </details>
+
+    <!-- main CTA pinned at panel bottom -->
+    <div class="cta">
+      <div class="gen-summary mono" id="genSummary"></div>
+      <!-- 候选数：每次生成都会看一眼的旋钮，放在 CTA 正上方而不是高级参数里。
+           刻意不持久化（决策 8B）：刷新后固定回 1，避免「上次点了 3 条、这次
+           忘了」悄悄把生成时间翻三倍。 -->
+      <div class="cand-row">
+        <span class="cand-row-label">候选数</span>
+        <div class="fmtseg" id="candSeg" role="group" aria-label="候选数">
+          <button type="button" data-cand="1" aria-pressed="true" title="生成一条，与以前完全一样">1</button>
+          <button type="button" data-cand="2" aria-pressed="false" title="串行生成两条，挑最像的那条">2</button>
+          <button type="button" data-cand="3" aria-pressed="false" title="串行生成三条，挑最像的那条">3</button>
+        </div>
+      </div>
+      <button class="btn primary big" id="genBtn" type="button">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        生成语音
+      </button>
+      <div class="hint mono" id="loadHint" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ===== right: result showcase ===== -->
+  <section class="card resultcard" id="resultCard">
+
+    <!-- idle -->
+    <div class="ph" id="emptyHint">
+      <div class="ph-disc">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+      <div class="ph-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="ph-text">还没有生成的音频</div>
+      <div class="ph-est mono" id="estDurEcho">输入文本后这里会显示分句预览</div>
+    </div>
+
+    <!-- 候选条：必须是 #resultBody 的兄弟节点。生成开始时 setResultVisible(false)，
+         而且每个 progress 事件都会 showLoading() 再藏一次 #resultBody——挂在里面
+         的话，候选卡要等整轮结束、采用第 1 条之后才第一次可见（PLAN §4.2）。
+         位置钉在进度面板上方：生成中（卡片逐条填进来）和生成后（采用的那条
+         进入下方剪辑台）候选条都停在同一处，不会上下跳。 -->
+    <div class="candstrip" id="candStrip" hidden>
+      <div class="candstrip-head">
+        <span class="candstrip-title" id="candTitle"></span>
+        <label class="cand-chain" title="按顺序播放全部候选，方便 A/B 对比；播完自动停">
+          <input type="checkbox" id="candChain">
+          <span>逐条连播</span>
+        </label>
+      </div>
+      <div class="candgrid" id="candGrid"></div>
+      <div class="candstrip-foot" id="candFoot"></div>
+    </div>
+
+    <!-- loading -->
+    <div class="sc-loading" id="loadingBox" hidden>
+      <div class="spinner"></div>
+      <div class="sc-info">
+        <div class="sc-stage" id="pStage">准备中…</div>
+        <div class="pbar"><i id="pbarFill"></i></div>
+        <div class="pmeta"><span class="mono" id="pStageMeta"></span><b class="mono" id="pElapsed">0.0s</b></div>
+        <div class="psteps" id="pSteps">
+          <span class="pstep" data-s="0">模型加载</span><i></i>
+          <span class="pstep" data-s="1">参考特征</span><i></i>
+          <span class="pstep" data-s="2">GPT 生成</span><i></i>
+          <span class="pstep" data-s="3">声学合成</span><i></i>
+          <span class="pstep" data-s="4">声码解码</span>
+        </div>
+        <button class="btn ghost mini cancelbtn" id="cancelBtn" type="button" hidden>取消生成</button>
+      </div>
+    </div>
+    <div class="err" id="errBox"></div>
+    <!-- 候选试听：与主播放器 #player、编辑结果 #outAudio 互相互斥 -->
+    <audio id="candAudio" hidden></audio>
+
+    <!-- result -->
+    <div id="resultBody" style="display:none">
+      <div class="bigplayer">
+        <button class="iconbtn bigp" id="bigPlay" type="button" aria-label="播放或暂停">
+          <svg id="bigPlayIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <div class="bp-main">
+          <canvas id="waveTrim" aria-label="音频波形，拖拽选择剪辑范围"></canvas>
+          <!-- 时间轴：左端起点 / 中间选区 / 右端总长。选区文案从原来那行
+               小字里升格成骨架，顺带把「拖动选择」的提示意思吸收掉。 -->
+          <div class="bp-axis">
+            <span class="mono" id="axisStart">—</span>
+            <span class="mono" id="trimRange">—</span>
+            <span class="mono" id="axisEnd">—</span>
+          </div>
+          <div class="bp-meta">
+            <span class="mono" id="genMeta"></span>
+          </div>
+          <audio id="player" controls hidden></audio>
+        </div>
+      </div>
+      <div class="trim-hint">在波形上按下拖动选择要保留的片段</div>
+      <!-- 源音频操作行：播放 / 选区 / 下载。四个都只作用于上面的源波形，
+           排在编辑控件与结果区之前，避免被读成"针对编辑结果" -->
+      <div class="sel-actions">
+        <button class="btn ghost mini" id="playFromStart" type="button">从头播放</button>
+        <button class="btn ghost mini" id="playSel" type="button">播放选中</button>
+        <button class="btn ghost mini" id="resetSel" type="button">清除选区</button>
+        <!-- 只写「下载」，拿到的是未经剪辑的源文件；完整说明放 title -->
+        <button class="btn primary mini" id="dlSrcBtn" type="button" title="下载未经剪辑的生成音频">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="dlSrcBtnLabel">下载</span>
+        </button>
+        <!-- 保存到指定目录：点下载才会走这套；目录未设置时点击先弹选择框 -->
+        <span class="save-split">
+          <button class="btn ghost mini" id="saveSrcBtn" type="button" title="把未剪辑的生成音频另存到指定目录">保存到目录</button>
+          <button class="btn ghost mini save-caret" id="saveMenuSrc" type="button" aria-label="保存目录设置" aria-haspopup="menu" aria-expanded="false">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </span>
+      </div>
+      <!-- 源文件名另起一行，右对齐，正好在「下载」按钮下方；
+           格式开关放这一行左侧：它是结果卡级别的设置，同时作用于「下载」「保存到目录」
+           两个出口，放按钮里会被误读成"只影响这一个按钮" -->
+      <div class="dl-row">
+        <div class="fmtseg" id="fmtSeg" role="group" aria-label="下载格式">
+          <button type="button" data-fmt="wav" aria-pressed="true" title="无损 WAV，体积大">WAV</button>
+          <button type="button" data-fmt="mp3" aria-pressed="false" title="MP3 160kbps，首次使用会加载编码组件">MP3</button>
+        </div>
+        <span class="dl-name mono" id="dlSrcName"></span>
+      </div>
+      <!-- 字幕行：与上面两行同属「源音频出口」。默认导出源音频时间轴的字幕；
+           有裁剪 / 变速时自动切到映射后的时间轴，文件名跟着 _trim / _edit。
+           没拿到段边界缓存时整行隐藏（旧音频 / 生成时没记上），不给人点出错误来 -->
+      <div class="dl-row sub-row" id="subRow" hidden>
+        <div class="fmtseg" id="subFmtSeg" role="group" aria-label="字幕格式">
+          <button type="button" data-sfmt="srt" aria-pressed="true" title="SRT：剪映 / Premiere / PotPlayer 等通用">SRT</button>
+          <button type="button" data-sfmt="vtt" aria-pressed="false" title="WebVTT：网页 video track 用">VTT</button>
+        </div>
+        <button class="btn ghost mini" id="subToggle" type="button" aria-expanded="false" aria-controls="subPanel">字幕列表</button>
+        <button class="btn primary mini" id="subDlBtn" type="button" title="下载字幕文件">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="7" y1="14" x2="13" y2="14"/><line x1="15" y1="14" x2="17" y2="14"/><line x1="7" y1="10" x2="11" y2="10"/></svg>
+          <span id="subDlLabel">导出字幕</span>
+        </button>
+        <span class="dl-name mono" id="subName"></span>
+      </div>
+      <!-- 剪辑态提醒：字幕行仍在源音频出口，但内容已按当前剪辑重算。
+           文案固定（不随参数变），避免 aria-live 在拖动变速时反复播报；
+           具体差异写在面板底部 #subPanelHint 里。 -->
+      <div class="switchnote" id="subEdNote" hidden role="note" aria-live="polite">字幕已按当前剪辑重新计算 · 与下载的音频同名配套</div>
+      <!-- 字幕面板：每条一行，点一行从该句起播。时间是引擎给出的物理边界，
+           不是按字数估的。优先句级（每句一条）；ASR 不可用时回退段级，
+           原因由 app.js 依据 /status 与 sidecar.align_method 显示在下方提示条 -->
+      <div class="sub-panel" id="subPanel" hidden>
+        <div class="sub-head">
+          <span class="sub-grain" id="subGrain"></span>
+          <button class="iconbtn" id="subClose" type="button" aria-label="关闭字幕列表">
+            <svg class="ico" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
+          </button>
+        </div>
+        <ol class="sub-list" id="subList"></ol>
+        <div class="trim-hint" id="subPanelHint">点一条字幕可从该句开始播放 · 时间对应未剪辑的源音频；有剪辑时会自动切换</div>
+      </div>
+      <div class="capnote" id="subNote" hidden></div>
+      <div class="capnote" id="melCapNote" hidden>⚠ 文本超过单段生成长度上限，结尾被截断——请减少每段 Token（分句上限）或调高「最大 mel tokens」后重新生成</div>
+      <!-- 文本规范化退化的提示。第一次完整展开；提示过一次之后再发生就降级成
+           右上角的小铃铛，点击可随时展开——不重复打扰，但不丢信息。
+           完整记录始终在 logs/server.log 里。 -->
+      <div class="capnote capnote-soft" id="normCapNote" hidden>
+        <span class="capnote-full">⚠ 文本规范化异常，已按原文合成，部分术语读音可能不准。完整原因见 logs/server.log</span>
+        <button class="capnote-mini" type="button" aria-label="文本规范化异常，点此展开详情">⚠️</button>
+      </div>
+
+      <!-- 编辑控件：裁剪靠上方波形拖选，这里管音量 / 变速 / 操作栈 -->
+      <div class="edit-panel">
+        <!-- 音量 / 变速折起来：不是所有人都用这两个滑块，展开时右栏会多出
+             两行控件。折叠态在摘要行上直接显示当前两个数值，收起也不丢信息；
+             一旦有非默认的增益或倍率（.on），数值用品牌红标出来，
+             免得「折叠着 = 没生效」被误读。 -->
+        <details class="edit-fold" id="editFold">
+          <summary class="fold-head">
+            <svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            <span class="fold-title">音量与变速</span>
+            <span class="edit-fold-vals mono" id="editFoldVals">0.0 dB · 1.00×</span>
+          </summary>
+          <!-- 音量 / 变速并排：上下两行堆叠时滑轨要占满整行（1440 下约 290px），
+               又长又空；并排后每列滑轨收到约 146px，编辑区也少一行。
+               列内仍是「标签 | 滑轨 | 数值」，第二行整行留给备注 / 刻度。 -->
+          <div class="edit-rows">
+            <div class="edit-row">
+              <b>音量</b>
+              <input type="range" id="gainRange" min="-24" max="24" step="0.5" value="0" aria-label="音量增益">
+              <span class="edit-val mono" id="gainVal">0.0 dB</span>
+              <div class="edit-sub">
+                <span class="edit-note mono" id="peakNote">峰值 —</span>
+                <button class="btn ghost mini" id="gainMax" type="button" aria-label="削波处理" title="削波处理" hidden></button>
+              </div>
+            </div>
+            <div class="edit-row">
+              <b>变速</b>
+              <input type="range" id="tempoRange" min="0.5" max="2" step="0.01" value="1" aria-label="变速倍率">
+              <span class="edit-val mono" id="tempoVal">1.00×</span>
+              <div class="edit-sub">
+                <div class="edit-ticks" id="tempoTicks" role="group" aria-label="常用变速倍率"></div>
+                <span class="edit-note" id="tempoNote">保音高</span>
+              </div>
+            </div>
+          </div>
+        </details>
+        <div class="ops-row">
+          <span class="ops-chips" id="opsChips"></span>
+          <button class="btn ghost mini" id="undoBtn" type="button" disabled
+                  title="撤销上一步操作（Ctrl+Z）">撤销</button>
+          <button class="btn ghost mini" id="redoBtn" type="button" disabled
+                  title="恢复被撤销的操作（Ctrl+Shift+Z）">重做</button>
+          <button class="btn ghost mini" id="resetAllBtn" type="button" disabled
+                  title="清空所有编辑：增益归零、变速回到 1.00×、取消选区">重置全部</button>
+        </div>
+      </div>
+
+      <!-- 编辑结果：只读细波形，仅在「音量 / 变速」生效时出现 -->
+      <div id="resultPreview" hidden>
+        <div class="sec-t">编辑结果 <em>试听与下载的就是它</em></div>
+        <div class="out-player">
+          <button class="iconbtn out-play" id="outPlay" type="button" aria-label="试听编辑结果">
+            <svg id="outPlayIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <canvas id="waveOut" aria-label="编辑结果波形"></canvas>
+          <span class="mono out-dur" id="outDur">—</span>
+        </div>
+        <!-- 独立播放器：源音频用 #player，编辑结果用这个，互不干扰 -->
+        <audio id="outAudio" hidden></audio>
+      </div>
+
+      <!-- 下载编辑结果：默认不显示；只要有编辑（裁剪/音量/变速）就出现。
+           刻意放在 #resultPreview 之外——纯裁剪时结果波形区不显示（见决策四），
+           但"下载裁出来的那一段"恰恰是最常用的动作，不能跟着一起藏起来 -->
+      <div class="out-foot" id="outFoot" hidden>
+        <button class="btn primary" id="dlBtn" type="button" title="下载剪辑后的音频">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="dlBtnLabel">下载编辑结果</span>
+        </button>
+        <span class="save-split">
+          <button class="btn ghost" id="saveEditBtn" type="button" title="把编辑结果另存到指定目录">保存到目录</button>
+          <button class="btn ghost save-caret" id="saveMenuEdit" type="button" aria-label="保存目录设置" aria-haspopup="menu" aria-expanded="false">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </span>
+        <span class="dl-name" id="dlName"></span>
+      </div>
+    </div>
+
+    <!-- preset / example library: secondary, bottom -->
+    <div class="history" id="libBox">
+      <div class="lib-head">
+        <span class="fold-head">
+          <button class="lib-fold-btn" id="libFold" type="button" title="收起资源库" aria-label="收起资源库">
+            <svg class="fold-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <span class="fold-title">资源库</span>
+        </span>
+        <div class="lib-tabs" id="libTabs">
+          <button class="libtab cur" data-lib="presets" type="button">预设</button>
+          <button class="libtab" data-lib="examples" type="button">示例</button>
+        </div>
+        <div class="lib-tools" id="libTools">
+          <input type="text" id="libSearch" placeholder="搜索名称…">
+          <button class="btn ghost mini" id="btnLibRefresh" type="button">刷新</button>
+          <button class="btn ghost mini" id="btnLibSave" type="button" title="把左侧当前参数与参考音频保存为预设">保存当前为预设</button>
+        </div>
+      </div>
+      <div class="hist-list" id="libList"></div>
+    </div>
+  </section>
+
+  <!-- ===== right sidebar: this-run generation history ===== -->
+  <aside class="card histbar" id="histBar">
+    <button class="hb-rail" id="histToggle" type="button" aria-label="展开生成历史" title="展开生成历史">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      <span class="hb-rail-label">生成历史</span>
+      <span class="hb-rail-count mono" id="histRailCount">0</span>
+    </button>
+    <div class="hb-body">
+      <div class="hb-head">
+        <span class="hb-title">生成历史</span>
+        <span class="hb-badge mono" id="histCount">0</span>
+        <button class="iconbtn hb-collapse" id="histCollapse" type="button" aria-label="收起侧边栏" title="收起">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="hb-note"><span id="histNote">跨重启保留 · 最长 14 天 · 自动清理保留最近 20 条</span><span class="q hb-note-q" id="histNoteQ" title="历史列表存于 data/history.json，重启后仍在；outputs/ 里超过 14 天的音频文件会在启动时清理，对应记录同时移除"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></span></div>
+      <div class="hb-list" id="histList"></div>
+      <div class="hb-foot">
+        <label class="switch hb-switch"><input type="checkbox" id="histAuto" checked><span class="tk"></span>自动清理</label>
+        <button class="linkbtn hb-clear" id="histClear" type="button">清空</button>
+      </div>
+    </div>
+  </aside>
+  </div><!-- /page gen -->
+  <!-- ============ 页面 2：预设管理 ============ -->
+  <div class="page" data-page="presets" hidden>
+    <section class="card mg-card">
+
+      <!-- 顶部工具带：横跨三栏，搜索与新建都在这里，右栏才能空出来当检视面板 -->
+      <div class="mg-top">
+        <div class="mg-top-l">
+          <h2 class="mg-h">预设管理</h2>
+        </div>
+        <input type="text" id="pmSearch" class="mg-search" placeholder="搜索预设名称…">
+        <div class="mg-top-r">
+          <button class="btn ghost" id="btnPmRefresh" type="button">刷新</button>
+          <button class="btn primary" id="btnPmNew" type="button">从当前状态创建</button>
+        </div>
+      </div>
+
+      <div class="mg-body">
+        <!-- 左：筛选目录（导航，不是内容） -->
+        <aside class="mg-side">
+          <div class="mg-side-h">筛选</div>
+          <div class="pm-nav" id="pmNav"></div>
+          <div class="mg-side-h">按情绪</div>
+          <div class="pm-nav" id="pmNavEmo"></div>
+          <div class="mg-side-foot">预设存于服务端<br>跨会话可用</div>
+        </aside>
+
+        <!-- 中：卡片墙 -->
+        <div class="mg-main">
+          <div class="mg-main-head">
+            <span class="mg-main-count mono" id="pmShown">—</span>
+            <span class="mg-hint" id="pmHint"></span>
+          </div>
+          <div class="pm-cards" id="pmCards"></div>
+        </div>
+
+        <!-- 右：选中时是检视面板，未选中时退回创建表单 -->
+        <aside class="mg-inspect">
+          <div class="pm-insp" id="pmInsp" hidden>
+            <div class="insp-head">
+              <span class="insp-dot" id="inspDot"></span>
+              <h3 class="insp-name" id="inspName">—</h3>
+            </div>
+            <div class="insp-badges" id="inspBadges"></div>
+
+            <div class="insp-sec">
+              <div class="insp-sec-h">音色</div>
+              <div class="insp-audio" id="inspAudio"></div>
+            </div>
+
+            <div class="insp-sec">
+              <div class="insp-sec-h">情感</div>
+              <div id="inspEmo"></div>
+            </div>
+
+            <div class="insp-sec">
+              <div class="insp-sec-h">采样参数</div>
+              <div class="insp-kv" id="inspParams"></div>
+            </div>
+
+            <div class="insp-foot">
+              <button class="btn primary" id="inspApply" type="button">应用到合成页</button>
+              <div class="insp-acts">
+                <button class="btn ghost mini" id="inspRename" type="button">改名</button>
+                <button class="btn ghost mini" id="inspDup" type="button">复制</button>
+                <button class="btn ghost mini danger" id="inspDel" type="button">删除</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pm-create" id="pmCreateBox">
+            <h3 class="insp-name">从当前状态创建</h3>
+            <p class="mg-hint">
+              保存「语音合成」页当前的情感控制、采样参数与参考音频。
+              音色 / 情感音频随预设一起保存，应用时自动回填。
+            </p>
+            <div class="preset-row wide">
+              <input type="text" id="pmName" placeholder="请输入预设名称">
+              <button class="btn primary" id="btnPmCreate" type="button">创建</button>
+            </div>
+            <hr class="insp-hr">
+            <p class="mg-hint">
+              预设存放在服务端，跨会话可用；删除操作不可恢复，请谨慎操作。
+            </p>
+          </div>
+        </aside>
+      </div>
+
+    </section>
+  </div><!-- /page presets -->
+
+  <!-- ============ 页面 3：模型管理 ============ -->
+  <div class="page" data-page="model" hidden>
+    <section class="card mg-card">
+
+      <!-- 指标带：状态 + 显存/GPU/内存/CPU + 模型操作 -->
+      <div class="mm-band">
+        <div class="mm-state" id="mmStateBox">
+          <span class="mm-tile-label">模型状态</span>
+          <div class="mm-state-top">
+            <b class="mono" id="mmState">–</b>
+          </div>
+          <span class="mm-state-sub" id="mmStateSub">等待状态</span>
+        </div>
+
+        <!-- 只保留「显存」：CPU/GPU/内存顶栏已常驻，这页要的是显存余量（下面精度开关会直接改变它）。
+             数据来自 header 同一条 /status 轮询，不新增请求。 -->
+        <div class="mm-metric mm-vram" id="mmVram">
+          <span>显存</span><b class="mono">--</b><div class="bar"><i></i></div><em>余量 --</em>
+        </div>
+
+        <!-- 一屏只留一个实心红：加载是正向主操作；卸载与重启都是次要动作（卸载靠红字保留危险语义） -->
+        <div class="mm-ops">
+          <button class="btn primary" id="btnModelLoad" type="button">加载模型</button>
+          <button class="btn ghost danger" id="btnModelUnload" type="button">卸载模型</button>
+          <button class="btn ghost" id="btnModelRestart" type="button">重启并应用配置</button>
+        </div>
+      </div>
+
+      <div class="err" id="mmErr"></div>
+
+      <div class="mg-body mm-body">
+        <!-- 左：按生效方式分组的配置项 -->
+        <div class="mg-main mm-col">
+          <div class="mg-main-head">
+            <h3 class="mg-sub-h">精度与加速</h3>
+            <button class="btn ghost mini" id="btnPresetCfg" type="button" title="开启 s2mel 半精度与 GPT 半精度，关闭 cuDNN 自动调优；扩散步数 25、CFG 强度 0.7">推荐配置</button>
+          </div>
+
+          <div class="q-legend">
+            <p><span class="qzb near">几乎无损</span>数值有微差，听感基本无区分</p>
+            <p><span class="qzb drop">音质略变</span>有轻微差异，但提速明显</p>
+            <p><span class="qzb warn">⚠ 实测更慢</span>开启后反而更慢，建议保持关闭</p>
+          </div>
+
+          <div class="cfg-group-h">显存运行策略 <span>需重启模型生效</span></div>
+          <div class="cfg-item">
+            <div class="cfg-head">
+              <span class="cfg-name">显存档位<b class="qinfo" title="按显卡总显存自动选档（<6GB 轻量 / 6~11.5GB 平衡 / ≥11.5GB 性能）。只决定辅助模型用完退不退、批行上限；不改精度、不改扩散步数、不改推理设备。切换后需重启模型才生效"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></span>
+              <span class="cfg-live mono" id="mmTierTag">–</span>
+            </div>
+            <select id="cfgVramTier" aria-label="显存运行策略档位">
+              <option value="auto">自动检测（推荐）</option>
+              <option value="4g">4G 轻量档（&lt; 6 GB）</option>
+              <option value="balanced">平衡优化档（6 ~ 11.5 GB）</option>
+              <option value="turbo">性能档（≥ 11.5 GB，常驻）</option>
+            </select>
+            <p class="cfg-desc" id="mmTierHint">自动按总显存选档；常用音色的条件向量会落盘缓存，命中时不再加载 w2v-bert。</p>
+          </div>
+          <div class="cfg-item">
+            <label class="switch"><input type="checkbox" id="cfgCondCacheEnabled"><span class="tk"></span>参考音频条件缓存<span class="qzb near">几乎无损</span><b class="qinfo" title="把参考音频算出的条件张量按内容哈希落盘。命中时跳过 w2v-bert / CAMPPlus 前向，8G 卡可省约 1GB 常驻显存、常用音色首包更快；关闭即回到原来的启动全量常驻加载（P0 行为）。权重或精度变化会自动让旧缓存失效"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></label>
+            <p class="cfg-desc">关闭 = 回退到原来的全量加载；切换后需重启模型生效</p>
+          </div>
+
+          <div class="cfg-group-h">精度 <span>需重启模型生效</span></div>
+          <div class="cfg-item">
+            <label class="switch"><input type="checkbox" id="cfgS2melFp16"><span class="tk"></span>s2mel 扩散半精度<span class="qzb drop">音质略变</span><b class="qinfo" title="实测 180 字文本提速约 32%（最大提速点）；CFM 扩散 FP32→FP16。细节听感可能有轻微差异"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></label>
+            <p class="cfg-desc">CFM 扩散 FP32→FP16，180 字实测提速约 32%，是最大提速点</p>
+          </div>
+          <div class="cfg-item">
+            <label class="switch"><input type="checkbox" id="cfgFp16"><span class="tk"></span>GPT 主模型半精度<span class="qzb near">几乎无损</span><b class="qinfo" title="显存减半、推理更快；推荐默认开启"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></label>
+            <p class="cfg-desc">显存减半、推理更快，与前一项同属重启生效</p>
+          </div>
+          <div class="cfg-item">
+            <label class="switch"><input type="checkbox" id="cfgW2vFp16"><span class="tk"></span>w2v-bert 语义编码半精度<span class="qzb warn">⚠ 需自测</span><b class="qinfo" title="w2v-bert-2.0 语义编码器转 FP16，约省 1GB 显存，是 8G 卡 OOM 的关键可优化项；转换后请自测音色与可懂度"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></label>
+            <p class="cfg-desc">约省 1GB 显存，8G 卡 OOM 的关键项；转换后请自测音色</p>
+          </div>
+          <div class="cfg-item">
+            <label class="switch"><input type="checkbox" id="cfgQwenFp16"><span class="tk"></span>Qwen 情绪模型半精度<span class="qzb near">现状默认</span><b class="qinfo" title="Qwen 情绪模型 FP16（默认开启，当前加载已是 float16）；关闭可回退 FP32 以便排查音质问题"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></label>
+            <p class="cfg-desc">默认即为 FP16；关闭可回退 FP32，用于排查音质问题</p>
+          </div>
+
+          <div class="cfg-group-h">性能 <span>保存即生效</span></div>
+          <div class="cfg-item">
+            <div class="cfg-head">
+              <span class="cfg-name">分段批处理<b class="qinfo" title="把多段文本拼成一批同时解码。只在非流式、且文本被切成 ≥2 段时生效；单句请求完全不受影响。开启后每次输出会有极细微差异（本来就是随机采样）。「自动」按 CUDA 可分配显存估算；任务管理器 / nvidia-smi 显示的空闲通常更大，差额是被进程保留、不能分给新批次的块"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></span>
+              <span class="cfg-live mono" id="cfgBatchLive">–</span>
+            </div>
+            <div class="segctl" id="cfgBatchSeg" role="radiogroup" aria-label="分段批处理">
+              <button type="button" role="radio" aria-checked="true" data-mode="off" title="不拼批：最省显存，输出与旧版完全一致">逐段生成</button>
+              <button type="button" role="radio" aria-checked="false" data-mode="auto" title="按当前空闲显存自动决定每批几段，尽量吃满显卡">自动提速</button>
+              <button type="button" role="radio" aria-checked="false" data-mode="manual" title="自己定每批段数（2~12）；想稍快又不吃满显存就选 2">自己定段数</button>
+            </div>
+            <div class="srow batch-rows" id="cfgBatchRowsRow" hidden>
+              <input type="range" id="cfgBatchRows" min="2" max="12" step="1" value="3">
+              <output id="cfgBatchRowsOut">3</output>
+            </div>
+            <p class="cfg-desc">多段文本拼成一批解码：每批 2 段约快 1.5×，每多一段约 +0.5 GiB 显存；仅非流式、≥2 段生效。</p>
+          </div>
+          <div class="cfg-item">
+            <label class="switch"><input type="checkbox" id="cfgCudnnBench"><span class="tk"></span>cuDNN 自动调优<span class="qzb warn">⚠ 实测更慢</span><b class="qinfo" title="实测负优化：cuDNN 会为每个新的输入长度重新搜索卷积算法。BigVGAN 单步 3.35s → 97s，整段 38s → 141s（RTF 6.1 → 20.8）。除非音频长度固定不变，否则保持关闭；保存即生效"><svg class="ico" aria-hidden="true"><use href="#i-info"></use></svg></b></label>
+            <p class="cfg-desc">负优化：BigVGAN 单步 3.35s → 97s，整段 38s → 141s。保持关闭</p>
+          </div>
+        </div>
+
+        <!-- 右：数值参数 -->
+        <aside class="mg-side mm-side-right">
+          <h3 class="mg-sub-h">质量与速度</h3>
+
+          <div class="slider mg-slider">
+            <label for="cfgSteps">扩散步数 <span>DIFFUSION_STEPS</span></label>
+            <div class="srow"><input type="range" id="cfgSteps" min="1" max="50" step="1" value="25"><output id="cfgStepsOut">25</output></div>
+            <p class="cfg-desc">8 最快 · 25 均衡 · 50 最细</p>
+          </div>
+
+          <div class="slider mg-slider">
+            <label for="cfgRate">CFG 强度 <span>CFG_RATE</span></label>
+            <div class="srow"><input type="range" id="cfgRate" min="0" max="1" step="0.01" value="0.7"><output id="cfgRateOut">0.70</output></div>
+            <p class="cfg-desc">0 = 接近 2 倍提速，0.7 为默认值</p>
+          </div>
+
+          <div class="mm-note">
+            生成中「加载 / 重启」不可用，需等本次生成结束；「卸载」可主动中断当前生成。
+          </div>
+
+          <button class="btn primary mg-save" id="btnCfgSave" type="button">保存配置</button>
+        </aside>
+      </div>
+
+      <!-- 排查用日志：降级到底部折叠，不再占主界面 -->
+      <details class="mm-tech">
+        <summary>技术详情 · 当前生效的配置项</summary>
+        <pre class="preset-detail" id="mmRuntime">–</pre>
+      </details>
+
+    </section>
+  </div><!-- /page model -->
+
+  <!-- ============ 页面 4：使用指南 ============
+       正文由服务端把 web/guide/guide.md 渲染成 HTML（/api/v1/guide），
+       这里只留骨架：左目录 + 右正文。目录锚点与高亮由 app.js 接管。 -->
+  <div class="page" data-page="guide" hidden>
+    <div class="guide-layout">
+      <aside class="guide-toc" id="guideTocBox">
+        <div class="guide-toc-h">本页目录</div>
+        <nav class="guide-toc-nav" id="guideToc" aria-label="使用指南目录">
+          <p class="guide-state">正在加载…</p>
+        </nav>
+      </aside>
+      <article class="card guide-body" id="guideBody">
+        <p class="guide-state">正在加载使用指南…</p>
+      </article>
+    </div>
+  </div><!-- /page guide -->
+
+</main>
+
+<!-- 脚标：静态写的是「语音合成」页那一组，切页签时由 renderFootHint() 重绘 -->
+<footer id="footHint">
+  <span class="fh-item"><kbd>Ctrl</kbd><kbd>Enter</kbd><span>生成</span></span>
+  <span class="fh-item"><kbd>Space</kbd><span>播放暂停</span></span>
+  <span class="fh-item"><kbd>Ctrl</kbd><kbd>S</kbd><span>存预设</span></span>
+  <span class="fh-item"><span>主题跟随系统偏好，可点右上角切换</span></span>
+</footer>
+
+<!-- 轻量模态弹窗：替代原生 alert/confirm/prompt，与主题一致 -->
+<div class="modal-mask" id="modalMask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-countdown" id="modalCountdown" aria-live="polite" hidden></div>
+    <div class="modal-error" id="modalError" hidden></div>
+    <div class="modal-foot">
+      <input type="text" id="modalInput" hidden>
+      <button class="btn ghost" id="modalCancel" type="button">取消</button>
+      <button class="btn primary" id="modalOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 指南配图放大：点图开灯箱，Esc / 点空白 / 右上角关闭 -->
+<div class="modal-mask guide-lightbox" id="guideLightbox" hidden>
+  <figure class="guide-lightbox-box" role="dialog" aria-modal="true" aria-label="图片预览">
+    <img id="guideLightboxImg" src="" alt="">
+    <figcaption id="guideLightboxCap"></figcaption>
+    <button class="iconbtn guide-lightbox-close" id="guideLightboxClose" type="button" aria-label="关闭预览" title="关闭预览">
+      <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+  </figure>
+</div>
+
+<!-- 参考音频裁剪：从整段录音里截出目标片段。
+     不放进左栏就地展开，因为那一栏只有 ~490px，波形拖不准；弹窗能到 720px。 -->
+<div class="modal-mask" id="clipMask" hidden>
+  <div class="modal clip-modal" id="clipBox" role="dialog" aria-modal="true" aria-labelledby="clipTitle" tabindex="-1">
+    <div class="clip-head">
+      <h2 class="modal-title" id="clipTitle">裁剪参考音频</h2>
+      <button class="iconbtn" id="clipClose" type="button" aria-label="关闭裁剪窗口" title="关闭（Esc）">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="clip-meta" id="clipMeta"></p>
+
+    <div class="clip-stage" id="clipStage">
+      <div class="clip-track">
+        <canvas id="clipWave" aria-hidden="true"></canvas>
+        <div class="clip-handle" id="clipHandleL" role="slider" tabindex="0"
+             aria-label="选区起点" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0.00s"></div>
+        <div class="clip-handle" id="clipHandleR" role="slider" tabindex="0"
+             aria-label="选区终点" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0.00s"></div>
+      </div>
+    </div>
+
+    <div class="clip-axis">
+      <span class="mono" id="clipAxisL">0.00s</span>
+      <span class="mono clip-range" id="clipRange">0.00s – 0.00s</span>
+      <span class="mono" id="clipAxisR">0.00s</span>
+    </div>
+
+    <div class="clip-status" id="clipStatus" data-tone="ok">
+      <span class="clip-status-text" id="clipStatusText" aria-live="polite"></span>
+      <button class="btn ghost mini" id="clipStatusFix" type="button" hidden>截到 15 秒</button>
+    </div>
+
+    <div class="clip-tools">
+      <div class="clip-presets">
+        <button class="btn ghost mini" id="clipFirst15" type="button">前 15 秒</button>
+        <button class="btn ghost mini" id="clipAll" type="button">全选</button>
+        <button class="btn ghost mini" id="clipNone" type="button">清空</button>
+      </div>
+      <button class="btn ghost mini clip-preview" id="clipPreview" type="button">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <span id="clipPreviewLabel">试听选区</span>
+      </button>
+    </div>
+
+    <div class="modal-foot">
+      <div class="clip-dl" id="clipDl">
+        <button class="btn ghost mini" id="clipDlFull" type="button">下载完整</button>
+        <button class="btn ghost mini" id="clipDlRange" type="button" disabled>下载选区</button>
+      </div>
+      <div class="clip-foot-actions">
+        <button class="btn ghost" id="clipCancel" type="button">取消</button>
+        <button class="btn primary" id="clipApply" type="button">设为参考音频</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 术语规则管理：编辑的是草稿，点「保存并应用」才一次原子落盘。
+     关闭入口只有右上角 × 和底部取消——点遮罩、按 Esc 都不关。 -->
+<div class="modal-mask gl-modal-mask" id="glModalMask" hidden>
+  <div class="modal gl-modal" id="glModal" role="dialog" aria-modal="true" aria-labelledby="glModalTitle" tabindex="-1">
+    <header class="gl-head">
+      <h2 class="modal-title" id="glModalTitle">术语规则管理</h2>
+      <span class="gl-rev mono" id="glRev"></span>
+      <button class="iconbtn gl-close" id="glClose" type="button" aria-label="关闭术语规则管理" title="关闭">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="gl-body">
+      <aside class="gl-side">
+        <div class="gl-side-head">编辑场景</div>
+        <div class="gl-scenarios" id="glScenarioList" role="listbox" aria-label="编辑场景"></div>
+        <button class="btn ghost mini" id="glNewScenario" type="button">+ 新建场景</button>
+        <div class="gl-scenario-ops" id="glScenarioOps">
+          <button class="linkbtn" id="glRenameScenario" type="button">改名</button>
+          <button class="linkbtn" id="glDuplicateScenario" type="button">复制</button>
+          <button class="linkbtn danger" id="glDeleteScenario" type="button">删除</button>
+        </div>
+        <p class="gl-side-hint" id="glSideHint">默认场景包含所有启用的规则；自定义场景只使用勾选的规则。</p>
+      </aside>
+
+      <section class="gl-main">
+        <div class="gl-toolbar">
+          <input type="search" id="glSearch" placeholder="搜索术语或读法…" aria-label="搜索术语或读法">
+          <button class="btn ghost mini" id="glAddRule" type="button">+ 新增规则</button>
+          <span class="gl-count mono" id="glCount"></span>
+        </div>
+
+        <div class="gl-grid-wrap" id="glGridWrap">
+          <table class="gl-grid">
+            <thead>
+              <tr>
+                <th class="gl-cb"><input type="checkbox" id="glSelectAll" aria-label="全选当前搜索结果"></th>
+                <th class="gl-cb" id="glEnabledHead">启用</th>
+                <th>术语</th>
+                <th>中文读法</th>
+                <th>英文读法</th>
+                <th class="gl-cb" id="glMemberHead" hidden>本场景</th>
+                <th class="gl-op-head"><span class="sr-only">操作</span></th>
+              </tr>
+            </thead>
+            <tbody id="glRows"></tbody>
+          </table>
+          <div class="gl-empty" id="glEmpty" hidden></div>
+        </div>
+
+        <div class="gl-batch" id="glBatch" hidden>
+          <span class="mono" id="glSelCount"></span>
+          <button class="btn ghost mini" id="glBatchEnable" type="button">启用</button>
+          <button class="btn ghost mini" id="glBatchDisable" type="button">停用</button>
+          <button class="btn ghost mini danger" id="glBatchDelete" type="button">删除</button>
+        </div>
+
+        <div class="gl-test">
+          <label for="glTestText">试读 <span class="gl-test-hint">用当前草稿与编辑中的场景，不改任何设置</span></label>
+          <div class="gl-test-row">
+            <input type="text" id="glTestText" maxlength="2000" placeholder="输入一小段文本，看会怎么读">
+            <button class="btn ghost mini" id="glTestBtn" type="button">试读</button>
+          </div>
+          <div class="gl-test-out" id="glTestOut" hidden>
+            <div class="gl-test-result" id="glTestResult"></div>
+            <div class="gl-test-matched mono" id="glTestMatched"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="gl-foot">
+      <div class="gl-io">
+        <button class="linkbtn" id="glImportBtn" type="button">导入…</button>
+        <button class="linkbtn" id="glExportBtn" type="button">导出 YAML</button>
+        <input type="file" id="glImportFile" accept=".yaml,.yml,.json" hidden>
+      </div>
+      <div class="gl-status" id="glStatus" role="status" aria-live="polite"></div>
+      <div class="gl-dirty mono" id="glDirty"></div>
+      <div class="gl-actions">
+        <button class="btn ghost" id="glCancel" type="button">取消</button>
+        <button class="btn primary" id="glSave" type="button">保存并应用</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<div class="save-menu" id="saveMenu" role="menu" hidden>
+  <div class="save-menu-dir mono" id="saveMenuDir"></div>
+  <button class="save-menu-item" role="menuitem" id="saveMenuPick" type="button">选择文件夹…</button>
+  <button class="save-menu-item" role="menuitem" id="saveMenuInput" type="button">手动输入路径…</button>
+  <button class="save-menu-item" role="menuitem" id="saveMenuOpen" type="button">打开目录</button>
+  <button class="save-menu-item danger" role="menuitem" id="saveMenuForget" type="button">忘记目录</button>
+</div>
+<div class="save-toast" id="saveToast" hidden></div>
+
+<script src="/assets/app.js?v={app.js}"></script>
+<script src="/assets/edit.js?v={edit.js}"></script>
+<script src="/assets/clip.js?v={clip.js}"></script>
+<script src="/assets/tip.js?v={tip.js}"></script>
+</body>
+</html>
